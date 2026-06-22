@@ -46,6 +46,13 @@ public class YuShiLapiConfig extends CarDeviceConfig {
 	public long SubscriptionPictureType = ImageDataTypeEnum.BASE64_DATA_TYPE.getValue();
 
 	private Integer subscribeId;
+	private boolean noDataReconnectEnabled = true;
+	private long noDataReconnectSeconds = 300;
+	private long noDataReconnectCooldownSeconds = 60;
+	@EqualsAndHashCode.Exclude
+	private volatile long lastDataReceivedTimeMillis = System.currentTimeMillis();
+	@EqualsAndHashCode.Exclude
+	private volatile long lastReconnectAttemptTimeMillis = 0;
 	/**
 	 * 扩展字段
 	 */
@@ -58,5 +65,28 @@ public class YuShiLapiConfig extends CarDeviceConfig {
 	public YuShiLapiConfig() {
 		super();
 		this.port = 80;
+	}
+
+	public void markDataReceived() {
+		markDataReceived(System.currentTimeMillis());
+	}
+
+	public void markDataReceived(long nowMillis) {
+		this.lastDataReceivedTimeMillis = nowMillis;
+	}
+
+	public boolean shouldReconnectForNoData(long nowMillis) {
+		if (!noDataReconnectEnabled || noDataReconnectSeconds <= 0) {
+			return false;
+		}
+		if (nowMillis - lastDataReceivedTimeMillis < noDataReconnectSeconds * 1000L) {
+			return false;
+		}
+		return lastReconnectAttemptTimeMillis == 0 ||
+				nowMillis - lastReconnectAttemptTimeMillis >= noDataReconnectCooldownSeconds * 1000L;
+	}
+
+	public void markReconnectAttempt(long nowMillis) {
+		this.lastReconnectAttemptTimeMillis = nowMillis;
 	}
 }
